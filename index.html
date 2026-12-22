@@ -16,10 +16,43 @@
   html,body{margin:0;height:100%;background:#59524c;overflow:hidden}
   iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#f5eedd;
     padding-top:env(safe-area-inset-top);box-sizing:border-box}
+  /* pantalla para entrar: está acá (y no adentro de la app) para que el iPhone ofrezca la contraseña con Face ID */
+  #entrar{position:fixed;inset:0;z-index:5;background:#f5eedd;overflow:auto;color:#2b2622;
+    font-family:Georgia,"Libre Baskerville",serif;padding:calc(env(safe-area-inset-top) + 24px) 16px 40px;box-sizing:border-box}
+  #entrar[hidden]{display:none}
+  #entrar .caja{max-width:420px;margin:0 auto}
+  #entrar img{display:block;width:84px;height:84px;margin:0 auto 14px;border-radius:18px}
+  #entrar h2{font-weight:400;font-size:26px;margin:6px 0 4px}
+  #entrar p{color:#6f665d;font-size:15px;margin:0 0 14px}
+  #entrar form{background:#fffdf8;border:1.5px solid #e3d9c5;border-radius:14px;padding:18px}
+  #entrar label.c{display:block;font-size:15px;margin:0 0 12px}
+  #entrar label.c span{display:block;margin-bottom:6px}
+  #entrar input[type=email],#entrar input[type=password]{width:100%;min-height:48px;padding:10px 12px;border:1.5px solid #e3d9c5;border-radius:10px;
+    background:#fffdf8;font-size:16px;box-sizing:border-box;font-family:inherit;color:inherit}
+  #entrar .rec{display:flex;align-items:center;gap:8px;font-size:15px;color:#6f665d;margin:2px 0 6px}
+  #entrar .rec input{width:16px;height:16px;accent-color:#a1978d;margin:0}
+  #entrar .err{color:#b3261e;min-height:1.4em;margin:4px 0 12px;font-size:15px}
+  #entrar button{width:100%;min-height:48px;border-radius:10px;border:0;background:#2f4a66;color:#fff;font-size:16px;font-family:inherit}
+  #entrar .nota{text-align:center;margin-top:14px;font-size:14px}
 </style>
 </head>
 <body>
 <!-- Página puerta: solo muestra la app de Zeitini (Google Apps Script). No tiene datos. -->
+<div id="entrar" hidden>
+  <div class="caja">
+    <img src="icono-180.png" alt="Zeitini">
+    <h2>Entrar</h2>
+    <p id="msg">Con el mail y la contraseña que te pasó Yamil.</p>
+    <form id="f" autocomplete="on" action="#" method="post">
+      <label class="c"><span>Mail</span><input id="mail" name="email" type="email" autocomplete="username" inputmode="email" autocapitalize="none" required></label>
+      <label class="c"><span>Contraseña</span><input id="clave" name="password" type="password" autocomplete="current-password" required></label>
+      <label class="rec"><input type="checkbox" id="rec" checked> Recordarme en este teléfono</label>
+      <div class="err" id="err" role="alert"></div>
+      <button id="btn" type="submit">Entrar</button>
+    </form>
+    <p class="nota">¿No tenés usuario o te olvidaste la contraseña? Pedíselo a Yamil.</p>
+  </div>
+</div>
 <iframe src="https://script.google.com/macros/s/AKfycbwggjnn0bTM7X1jE3O33k32h1hsokdUtIJRxwRtOYxCgs1xQ-SD1jDcsF48g1znVUL1Bw/exec" title="Zeitini" allow="clipboard-write; clipboard-read"></iframe>
 <script>
 // Guarda la sesión de la app en este teléfono ("Recordarme"): el iPhone borra lo que queda adentro de la app.
@@ -28,9 +61,34 @@ window.addEventListener('message', function (e) {
   if (!/^https:\/\/[a-z0-9-]+[.-]script\.googleusercontent\.com$/.test(e.origin) || !e.data || !e.data.zeitini) return;
   try {
     if (e.data.recargar) { var f = document.querySelector('iframe'); f.src = f.src; }
+    else if (e.data.login) mostrarEntrar(e.source, e.origin, e.data.msg);
+    else if (e.data.loginRes) terminoEntrar(e.data.loginRes.error);
     else if (e.data.pedir) e.source.postMessage({ zeitini: 1, token: localStorage.getItem('zt_token') || '' }, e.origin);
     else if ('token' in e.data) { if (e.data.token) localStorage.setItem('zt_token', e.data.token); else localStorage.removeItem('zt_token'); }
   } catch (err) {}
+});
+// Pantalla para entrar: el mail y la contraseña se escriben acá y se le pasan a la app de Google, que es la que
+// los comprueba. Acá no se guardan (los guarda el iPhone si la persona quiere, con Face ID).
+var app = null, appOrigen = '';
+function mostrarEntrar(src, origen, msg) {
+  app = src; appOrigen = origen;
+  document.getElementById('err').textContent = msg || '';
+  document.getElementById('entrar').hidden = false;
+  app.postMessage({ zeitini: 1, loginListo: 1 }, appOrigen);
+}
+function terminoEntrar(error) {
+  var b = document.getElementById('btn'); b.disabled = false; b.textContent = 'Entrar';
+  if (error) { document.getElementById('err').textContent = error; return; }
+  document.getElementById('clave').value = '';
+  document.getElementById('entrar').hidden = true;
+}
+document.getElementById('f').addEventListener('submit', function (e) {
+  e.preventDefault(); if (!app) return;
+  var b = document.getElementById('btn'); b.disabled = true; b.textContent = 'Entrando…';
+  document.getElementById('err').textContent = '';
+  app.postMessage({ zeitini: 1, cred: { mail: document.getElementById('mail').value.trim(),
+    clave: document.getElementById('clave').value, rec: document.getElementById('rec').checked } }, appOrigen);
+  setTimeout(function () { if (b.disabled) terminoEntrar('No se pudo conectar. Probá de nuevo.'); }, 25000);
 });
 </script>
 </body>
