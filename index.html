@@ -27,7 +27,8 @@
 window.addEventListener('message', function (e) {
   if (!/^https:\/\/[a-z0-9-]+[.-]script\.googleusercontent\.com$/.test(e.origin) || !e.data || !e.data.zeitini) return;
   try {
-    if (e.data.pedir) e.source.postMessage({ zeitini: 1, token: localStorage.getItem('zt_token') || '' }, e.origin);
+    if (e.data.recargar) { var f = document.querySelector('iframe'); f.src = f.src; }
+    else if (e.data.pedir) e.source.postMessage({ zeitini: 1, token: localStorage.getItem('zt_token') || '' }, e.origin);
     else if ('token' in e.data) { if (e.data.token) localStorage.setItem('zt_token', e.data.token); else localStorage.removeItem('zt_token'); }
   } catch (err) {}
 });
