@@ -44,7 +44,7 @@
     <h2>Entrar</h2>
     <p id="msg">Con el mail y la contraseña que te pasó Yamil.</p>
     <form id="f" autocomplete="on" action="#" method="post">
-      <label class="c"><span>Mail</span><input id="mail" name="email" type="email" autocomplete="username" inputmode="email" autocapitalize="none" required></label>
+      <label class="c"><span>Mail</span><input id="mail" name="email" type="email" autocomplete="username" inputmode="email" autocapitalize="none" list="mails" required><datalist id="mails"></datalist></label>
       <label class="c"><span>Contraseña</span><input id="clave" name="password" type="password" autocomplete="current-password" required></label>
       <label class="rec"><input type="checkbox" id="rec" checked> Recordarme en este teléfono</label>
       <div class="err" id="err" role="alert"></div>
@@ -70,8 +70,12 @@ window.addEventListener('message', function (e) {
 // Pantalla para entrar: el mail y la contraseña se escriben acá y se le pasan a la app de Google, que es la que
 // los comprueba. Acá no se guardan (los guarda el iPhone si la persona quiere, con Face ID).
 var app = null, appOrigen = '';
+// los mails con los que ya se entró en este teléfono (solo el mail, nunca la contraseña): se sugieren al escribir y el último queda puesto
+function mailsGuardados() { try { return JSON.parse(localStorage.getItem('zt_mails') || '[]'); } catch (e) { return []; } }
+function guardarMail(m) { m = (m || '').trim().toLowerCase(); if (!m) return; var l = mailsGuardados().filter(function (x) { return x !== m; }); l.unshift(m); try { localStorage.setItem('zt_mails', JSON.stringify(l.slice(0, 6))); } catch (e) {} }
+function ponerMails() { var l = mailsGuardados(), d = document.getElementById('mails'), i = document.getElementById('mail'); d.innerHTML = ''; l.forEach(function (m) { var o = document.createElement('option'); o.value = m; d.appendChild(o); }); if (!i.value && l[0]) i.value = l[0]; }
 function mostrarEntrar(src, origen, msg) {
-  app = src; appOrigen = origen;
+  app = src; appOrigen = origen; ponerMails();
   document.getElementById('err').textContent = msg || '';
   document.getElementById('entrar').hidden = false;
   app.postMessage({ zeitini: 1, loginListo: 1 }, appOrigen);
@@ -79,6 +83,7 @@ function mostrarEntrar(src, origen, msg) {
 function terminoEntrar(error) {
   var b = document.getElementById('btn'); b.disabled = false; b.textContent = 'Entrar';
   if (error) { document.getElementById('err').textContent = error; return; }
+  guardarMail(document.getElementById('mail').value);
   document.getElementById('clave').value = '';
   document.getElementById('entrar').hidden = true;
 }
